@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Messenger Pro</title>
+    <style>
+        :root { --bg: #000; --panel: #111; --acc: #fff; --gray: #1c1c1c; }
+        * { box-sizing: border-box; outline: none; }
+        body, html { background: var(--bg); color: white; font-family: -apple-system, sans-serif; margin: 0; height: 100vh; overflow: hidden; }
+        .app { display: flex; flex-direction: column; height: 100vh; width: 100%; }
+        .hdr { padding: 10px 15px; background: var(--panel); border-bottom: 1px solid #222; display: flex; align-items: center; gap: 15px; }
+        .srch { flex: 1; background: #1a1a1a; border: none; padding: 10px 15px; border-radius: 12px; color: white; }
+        .t-bar { display: flex; gap: 15px; padding: 10px 15px; overflow-x: auto; border-bottom: 1px solid #111; min-height: 90px; }
+        .t-bar::-webkit-scrollbar { display: none; }
+        .cnt { display: flex; flex-direction: column; align-items: center; min-width: 65px; cursor: pointer; position: relative; }
+        .av { width: 55px; height: 55px; background: #222; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-weight: bold; border: 2px solid transparent; }
+        .cnt.active .av { border-color: var(--acc); }
+        .bdg { position: absolute; top: 0; right: 0; background: red; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; display: flex; justify-content: center; align-items: center; border: 2px solid #000; }
+        .chat { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .msgs { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; }
+        .m { max-width: 75%; margin-bottom: 2px; display: flex; flex-direction: column; }
+        .m.out { align-self: flex-end; }
+        .m.in { align-self: flex-start; }
+        .bbl { padding: 10px 14px; border-radius: 18px; font-size: 15px; word-wrap: break-word; }
+        .m.out .bbl { background: #fff; color: #000; border-bottom-right-radius: 4px; }
+        .m.in .bbl { background: #1c1c1c; color: #fff; border-bottom-left-radius: 4px; }
+        .is-next.out .bbl { border-top-right-radius: 4px; }
+        .is-next.in .bbl { border-top-left-radius: 4px; }
+        .is-first { margin-top: 10px; }
+        .tm { font-size: 9px; opacity: 0.4; margin-top: 4px; text-align: right; }
+        .inp-p { padding: 10px 15px; background: var(--panel); border-top: 1px solid #222; display: flex; gap: 10px; }
+        #mI { flex: 1; background: #1a1a1a; border: none; padding: 12px; border-radius: 20px; color: white; }
+        .s-bt { background: #fff; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-weight: bold; }
+        .menu { position: fixed; background: #222; border-radius: 10px; display: none; z-index: 100; padding: 5px; width: 150px; }
+        .menu div { padding: 10px; cursor: pointer; font-size: 14px; border-radius: 5px; }
+        .menu div:hover { background: #333; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <div class="hdr">
+            <div style="font-weight:bold">M</div>
+            <input type="text" class="srch" id="sI" placeholder="Поиск ника...">
+            <div style="font-size:12px; color:#444; cursor:pointer" onclick="localStorage.removeItem('currentUser'); window.location.href='index.html'">Выход</div>
+        </div>
+        <div class="t-bar" id="tB"></div>
+        <div class="chat">
+            <div id="mB" class="msgs"></div>
+            <div class="inp-p">
+                <label style="cursor:pointer">📷<input type="file" id="fI" hidden accept="image/*"></label>
+                <input type="text" id="mI" placeholder="Сообщение..." autocomplete="off">
+                <button class="s-bt" id="sB">↑</button>
+            </div>
+        </div>
+    </div>
+    <div id="ctx" class="menu">
+        <div onclick="copy()">Копировать</div>
+        <div onclick="del()" style="color:red">Удалить у всех</div>
+    </div>
+<script>
+    const me = JSON.parse(localStorage.getItem('currentUser'));
+    if (!me) window.location.href = 'index.html';
+    let act = null, selId = null;
+
+    function draw() {
+        const q = document.getElementById('sI').value.trim().toLowerCase();
+        const bar = document.getElementById('tB');
+        const ms = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+        let us = [];
+        for(let i=0; i<localStorage.length; i++) {
+            let k = localStorage.key(i);
+            if(k.includes('@') && k !== 'currentUser' && k !== me.email) {
+                let uData = JSON.parse(localStorage.getItem(k));
+                if(uData && uData.name) us.push(uData);
+            }
+        }
+        const fil = q ? us.filter(u => u.name.toLowerCase().includes(q)) : us;
+        bar.innerHTML = fil.map(u => {
+            const n = ms.filter(m => m.to === me.email && m.from === u.email && !m.read).length;
+            return `<div class="cnt ${u.email===act?'active':''}" onclick="setA('${u.email}')">
+                <div class="av">${u.name[0].toUpperCase()}</div>
+                ${n>0?`<div class="bdg">${n}</div>`:''}
+                <div style="font-size:10px; margin-top:5px; color:#666">${u.name}</div>
+            </div>`;
+        }).join('');
+    }
+
+    function setA(e) { 
+        act = e; 
+        // Помечаем сообщения как прочитанные
+        let ms = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+        ms.forEach(m => { if(m.from === e && m.to === me.email) m.read = true; });
+        localStorage.setItem('net_msgs', JSON.stringify(ms));
+        rend(); draw(); document.getElementById('mI').focus(); 
+    }
+
+    function send() {
+        const inp = document.getElementById('mI');
+        if(!inp.value.trim() || !act) return;
+        const all = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+        all.push({id:Date.now(), from:me.email, to:act, type:'text', val:inp.value.trim(), time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), read: false});
+        localStorage.setItem('net_msgs', JSON.stringify(all));
+        inp.value = ""; rend(); draw();
+    }
+
+    function rend() {
+        const box = document.getElementById('mB');
+        if(!act) { box.innerHTML = '<div style="text-align:center; margin-top:50px; color:#222">ВЫБЕРИТЕ ЧАТ</div>'; return; }
+        const all = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+        const chat = all.filter(m => (m.from===me.email && m.to===act) || (m.from===act && m.to===me.email));
+        box.innerHTML = chat.map((m,i) => {
+            const out = m.from === me.email;
+            const nxt = chat[i-1] && chat[i-1].from === m.from;
+            return `<div class="m ${out?'out':'in'} ${nxt?'is-next':'is-first'}" oncontextmenu="openC(event, ${m.id})">
+                <div class="bbl">${m.type==='text'?m.val:`<img src="${m.val}" style="max-width:200px; border-radius:10px">`}<div class="tm">${m.time}</div></div>
+            </div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+    }
+
+    document.getElementById('sB').onclick = send;
+    document.getElementById('mI').onkeydown = e => { if(e.key==='Enter') send(); };
+    document.getElementById('sI').oninput = draw;
+    document.getElementById('fI').onchange = function() {
+        if(!act || !this.files[0]) return;
+        const r = new FileReader();
+        r.onload = e => {
+            const all = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+            all.push({id:Date.now(), from:me.email, to:act, type:'img', val:e.target.result, time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), read: false});
+            localStorage.setItem('net_msgs', JSON.stringify(all)); rend();
+        };
+        r.readAsDataURL(this.files[0]);
+    };
+    function openC(e, id) { e.preventDefault(); selId = id; const m = document.getElementById('ctx'); m.style.display='block'; m.style.top=e.pageY+'px'; m.style.left=e.pageX+'px'; }
+    document.addEventListener('click', () => document.getElementById('ctx').style.display='none');
+    function del() {
+        let all = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+        all = all.filter(m => m.id !== selId);
+        localStorage.setItem('net_msgs', JSON.stringify(all)); rend();
+    }
+    function copy() {
+        const all = JSON.parse(localStorage.getItem('net_msgs') || "[]");
+        const m = all.find(x => x.id === selId);
+        if(m) navigator.clipboard.writeText(m.val);
+    }
+    window.addEventListener('storage', () => { rend(); draw(); });
+    draw();
+</script>
+</body>
+</html>

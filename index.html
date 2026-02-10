@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Messenger Auth</title>
+    <style>
+        body { background: #000; color: #fff; font-family: -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .auth-card { background: #111; padding: 30px; border-radius: 20px; width: 320px; text-align: center; border: 1px solid #222; }
+        input { width: 100%; background: #1a1a1a; border: 1px solid #333; padding: 12px; border-radius: 10px; color: #fff; margin-bottom: 10px; outline: none; }
+        button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
+        .btn-main { background: #fff; color: #000; margin-bottom: 10px; }
+        .btn-alt { background: transparent; color: #666; font-size: 12px; }
+        .err { color: #ff3b30; font-size: 12px; margin-bottom: 10px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <h2 id="t">Вход</h2>
+        <div id="e" class="err"></div>
+        <input type="text" id="n" placeholder="Ник" style="display:none">
+        <input type="email" id="m" placeholder="Почта">
+        <input type="password" id="p" placeholder="Пароль">
+        <input type="password" id="p2" placeholder="Повторите пароль" style="display:none">
+        <input type="text" id="code" placeholder="Код доступа" style="display:none">
+        <button class="btn-main" onclick="go()">Далее</button>
+        <button class="btn-alt" onclick="sw()">Нет аккаунта? Регистрация</button>
+    </div>
+<script>
+    let mode = 'login';
+    function sw() {
+        mode = (mode === 'login') ? 'reg' : 'login';
+        document.getElementById('t').innerText = mode === 'login' ? 'Вход' : 'Регистрация';
+        document.getElementById('n').style.display = mode === 'login' ? 'none' : 'block';
+        document.getElementById('p2').style.display = mode === 'login' ? 'none' : 'block';
+        document.getElementById('code').style.display = mode === 'login' ? 'none' : 'block';
+        document.getElementById('e').style.display = 'none';
+    }
+    function go() {
+        const email = document.getElementById('m').value.trim().toLowerCase();
+        const pass = document.getElementById('p').value.trim();
+        const pass2 = document.getElementById('p2').value.trim();
+        const name = document.getElementById('n').value.trim();
+        const access = document.getElementById('code').value.trim();
+        const err = document.getElementById('e');
+        if (!email || !pass) { err.innerText = "Заполни поля!"; err.style.display='block'; return; }
+        if (mode === 'login') {
+            const u = JSON.parse(localStorage.getItem(email) || "null");
+            if (u && u.pass === pass) {
+                localStorage.setItem('currentUser', JSON.stringify(u));
+                window.location.href = 'chat.html';
+            } else { err.innerText = "Ошибка входа!"; err.style.display='block'; }
+        } else {
+            if (!name || !access) { err.innerText = "Ник и Код доступа!"; err.style.display='block'; return; }
+            if (pass !== pass2) { err.innerText = "Пароли не совпадают!"; err.style.display='block'; return; }
+            if (localStorage.getItem(email)) { err.innerText = "Эта почта занята!"; err.style.display='block'; return; }
+            const u = { name, email, pass, access };
+            localStorage.setItem(email, JSON.stringify(u));
+            localStorage.setItem('currentUser', JSON.stringify(u));
+            window.location.href = 'chat.html';
+        }
+    }
+</script>
+</body>
+</html>
